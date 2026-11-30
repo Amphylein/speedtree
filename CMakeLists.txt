@@ -28,7 +28,7 @@ add_library(SpeedTreeRT STATIC ${SOURCES})
 target_include_directories(SpeedTreeRT PUBLIC "${SDK}")
 # Match the original licensed Full Z-up configuration. No change to authorization code.
 target_compile_definitions(SpeedTreeRT PRIVATE WIN32 _LIB FULL_SPEEDTREE_LIB UPVECTOR_POS_Z
-  AMPHY_MODERN_ALLOCATOR _CRT_SECURE_NO_WARNINGS _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
+  AMPHY_MODERN_ALLOCATOR _HAS_STD_BYTE=0 _CRT_SECURE_NO_WARNINGS _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
 if(AMPHY_LEGACY_DEBUG_ABI)
   target_compile_definitions(SpeedTreeRT PUBLIC _DEBUG _ITERATOR_DEBUG_LEVEL=2)
   # Release defaults contain NDEBUG; the compatibility build retains assertions.
@@ -42,5 +42,16 @@ if(BUILD_TESTING)
   add_executable(amphy-speedtree-test tools/SpeedTreeTest.cpp)
   target_link_libraries(amphy-speedtree-test PRIVATE SpeedTreeRT)
   add_test(NAME SpeedTreeSplineRegression COMMAND amphy-speedtree-test --spline)
-  target_compile_definitions(amphy-speedtree-test PRIVATE AMPHY_MODERN_ALLOCATOR)
+  target_compile_definitions(amphy-speedtree-test PRIVATE AMPHY_MODERN_ALLOCATOR _HAS_STD_BYTE=0)
+endif()
+
+# Separate source-compatibility overlay. The native public SDK stays intact.
+set(LEGACY_INCLUDE "${CMAKE_CURRENT_BINARY_DIR}/legacy/include")
+file(MAKE_DIRECTORY "${LEGACY_INCLUDE}")
+configure_file("${SDK}/SpeedTreeRT.h" "${LEGACY_INCLUDE}/SpeedTree41Native.h" COPYONLY)
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/compat/SpeedTreeRT.h" "${LEGACY_INCLUDE}/SpeedTreeRT.h" COPYONLY)
+if(BUILD_TESTING)
+  add_executable(amphy-speedtree-legacy-test tools/LegacyCompatibilityTest.cpp)
+  target_include_directories(amphy-speedtree-legacy-test BEFORE PRIVATE "${LEGACY_INCLUDE}")
+  target_link_libraries(amphy-speedtree-legacy-test PRIVATE SpeedTreeRT)
 endif()

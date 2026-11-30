@@ -9,6 +9,7 @@
 #include <limits>
 #include <vector>
 #include <cstring>
+#include <cstdlib>
 
 static int splineTest()
 {

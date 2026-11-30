@@ -18,6 +18,7 @@
 
 
 #pragma once
+#include <stddef.h>
 #ifdef PS3
 #include <new>
 #endif
