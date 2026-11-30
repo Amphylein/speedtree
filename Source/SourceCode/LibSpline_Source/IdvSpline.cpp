@@ -67,7 +67,7 @@ stBezierSpline::stBezierSpline( ) :
 ///////////////////////////////////////////////////////////////////////  
 //  stBezierSpline::stBezierSpline
 
-stBezierSpline::stBezierSpline(const st_string& strInput)
+stBezierSpline::stBezierSpline(const st_string& strInput) : stBezierSpline()
 {
 #ifdef USE_SPLINE_CACHING
     if (!g_pSplineCache)
@@ -90,8 +90,6 @@ stBezierSpline::stBezierSpline(const st_string& strInput)
 #else
     Parse(strInput);
 #endif
-
-    ++m_nRefCount;
 }
 
 

@@ -21,6 +21,10 @@ static int splineTest()
         std::numeric_limits<float>::infinity(),
         -std::numeric_limits<float>::infinity()};
     stBezierSpline curve(st_string("BezierSpline 0 1 0 { 2 0 0 1 0 0 1 1 1 0 0 }"));
+    stBezierSpline constant(st_string("BezierSpline 0 1 0 { 1 0 0.25 1 0 0 }"));
+    stBezierSpline zeroWidth(st_string("BezierSpline 0 1 0 { 2 0.5 0.1 1 0 0 0.5 0.9 1 0 0 }"));
+    if (std::fabs(constant.EvaluateWithoutVariance(0.7f)-0.25f)>0.001f ||
+        !std::isfinite(zeroWidth.EvaluateWithoutVariance(0.5f))) return 14;
     const float start = curve.EvaluateWithoutVariance(0);
     const float end = curve.EvaluateWithoutVariance(1);
     for (float v : values)
@@ -76,6 +80,8 @@ int main(int argc, char** argv)
         if (indexed->m_nNumVertices && !indexed->m_pCoords) return 7;
         for (int v=0;v<indexed->m_nNumVertices;++v)
             for(int j=0;j<3;++j) if (!std::isfinite(indexed->m_pCoords[3ull*v+j])) return 7;
+        if (!indexed->m_nNumVertices) continue;
+        if (indexed->m_nNumLods && (!indexed->m_pNumStrips || !indexed->m_pStripLengths || !indexed->m_pStrips)) return 8;
         for (int lod=0;lod<indexed->m_nNumLods;++lod)
             for (int strip=0;strip<indexed->m_pNumStrips[lod];++strip)
                 for (int i=0;i<indexed->m_pStripLengths[lod][strip];++i) {

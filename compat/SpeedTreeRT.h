@@ -108,6 +108,13 @@ private:
         out.m_pCoords = in.m_pCoords;
         out.m_pColors = in.m_pColors;
         out.m_pTexCoords0 = in.m_pTexCoords[Native::TL_DIFFUSE];
+        if (in.m_nNumVertices == 0)
+        {
+            out.m_usNumStrips = 0;
+            out.m_nDiscreteLodLevel = -1;
+            out.lengths[0] = 0; out.strips[0] = nullptr;
+            return;
+        }
         if (in.m_nNumVertices && (!out.m_pCoords || !out.m_pColors || !out.m_pTexCoords0))
             throw std::runtime_error("Missing legacy vertex attributes");
         if (out.cachedSource != in.m_pStrips ||

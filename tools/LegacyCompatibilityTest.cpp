@@ -30,6 +30,9 @@ int main(int argc,char** argv)
         CSpeedTreeRT::STextures textures;
         tree.GetTextures(textures);
         CSpeedTreeRT::SGeometry g;
+        const float eye[3]={0,-1000,100};
+        const float direction[3]={0,1,0};
+        CSpeedTreeRT::SetCamera(eye,direction);
         tree.SetLodLevel(1.0f);
         tree.GetGeometry(g);
         for(int i=0;i<tree.GetNumBranchLodLevels();++i) tree.GetGeometry(g,SpeedTree_BranchGeometry,i);

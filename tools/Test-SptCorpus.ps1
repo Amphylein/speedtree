@@ -63,8 +63,7 @@ $rows = @(
 $rows | Export-Csv -LiteralPath (Join-Path $report 'corpus.csv') -NoTypeInformation -Encoding UTF8
 $bad = @($rows | Where-Object Status -ne 'PASS')
 $names = @($files | ForEach-Object Name)
-$hasFerns = @('n2_cinnamonfern_rt_01.spt','n2_cinnamonfern_rt_02.spt','n2_cinnamonfern_rt_03.spt') | Where-Object { $names -notcontains $_ }
-$missingFerns = @($hasFerns).Count
+$missingFerns = @(@('n2_cinnamonfern_rt_01.spt','n2_cinnamonfern_rt_02.spt','n2_cinnamonfern_rt_03.spt') | Where-Object { $names -notcontains $_ }).Count
 $summary = [ordered]@{
     schema = 1; configuration = $Configuration; treeDirectory = $root; fileCount = $files.Count
     seeds = @($Seeds); total = $rows.Count; failed = $bad.Count; missingCinnamonfern = $missingFerns

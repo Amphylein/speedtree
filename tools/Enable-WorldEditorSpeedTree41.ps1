@@ -58,6 +58,7 @@ $nl=if($source.Contains([string][char]13+[char]10)){[string][char]13+[char]10}el
 # The old renderer allocated only LOD 0 indices and assumed every lower LOD
 # is a prefix. Store each actual strip at its own offset instead.
 $start=$source.IndexOf('        unsigned int unNumLodLevels = m_pSpeedTree->GetNumBranchLodLevels();')
+if ($start -lt 0) { throw 'Branch buffer start anchor changed.' }
 $last='        m_pBranchIndexBuffer->Unlock();'
 $end=$source.IndexOf($last,$start)
 if ($start -lt 0 -or $end -lt $start) { throw 'Branch buffer anchor changed.' }
@@ -104,6 +105,8 @@ $source=Replace-Once $source $oldDraw ($newDraw -replace '\r?\n',$nl)
 $source=Replace-Once $source 'pInstance->m_pSpeedTree = m_pSpeedTree->MakeInstance();' ('delete pInstance->m_pSpeedTree;'+$nl+'    pInstance->m_pSpeedTree = m_pSpeedTree->MakeInstance();')
 $source=Replace-Once $source 'new LPDIRECT3DVERTEXBUFFER9[m_usNumLeafLods];' 'new LPDIRECT3DVERTEXBUFFER9[m_usNumLeafLods]{};'
 $source=Replace-Once $source 'new LPDIRECT3DINDEXBUFFER9[m_unNumFrondLods];' 'new LPDIRECT3DINDEXBUFFER9[m_unNumFrondLods]{};'
+$source=Replace-Once $source 'new unsigned short[m_unNumFrondLods];' 'new unsigned short[m_unNumFrondLods]{};'
+$source=Replace-Once $source '#include <stdlib.h>' ('#include <stdlib.h>'+$nl+'#include <climits>'+$nl+'#include <stdexcept>')
 # Protect LoadTree against an unsupported SDK asset or failed buffer setup.
 $source=Replace-Once $source 'SetupBuffers();' ('try { SetupBuffers(); }'+$nl+'        catch (const std::exception& e) { TraceError("SpeedTree41 buffer setup: %s", e.what()); return false; }')
 # Destructor must use initialized pointers, not call geometry on partially-built trees.
@@ -111,7 +114,19 @@ $oldLeaf='m_pSpeedTree->GetGeometry(*m_pGeometryCache, SpeedTree_LeafGeometry, -
 $oldPattern=[regex]::Escape($oldLeaf)+'\r?\n\s*\r?\n\s*if \(m_pGeometryCache->m_sLeaves0.m_usLeafCount > 0\)\r?\n\s*SAFE_RELEASE\(m_pLeafVertexBuffer\[i\]\);'
 if ([regex]::Matches($source,$oldPattern).Count -ne 1) { throw 'Leaf destructor anchor changed.' }
 $source=[regex]::Replace($source,$oldPattern,'if (m_pLeafVertexBuffer) SAFE_RELEASE(m_pLeafVertexBuffer[i]);')
-# Branch buffers and index arrays can be absent after a rejected load.
+# Branch/frond/leaf resource creation can fail. The destructor only releases
+# initialized pointers. Treat device errors as a failed asset load.
+$bufferReplacements=@(
+    @{old='ms_lpd3dDevice->CreateVertexBuffer(m_unBranchVertexCount * sizeof(SFVFBranchVertex), D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, D3DFVF_SPEEDTREE_BRANCH_VERTEX, D3DPOOL_DEFAULT, &m_pBranchVertexBuffer, nullptr);';new='if (FAILED(ms_lpd3dDevice->CreateVertexBuffer(m_unBranchVertexCount * sizeof(SFVFBranchVertex), D3DUSAGE_WRITEONLY | D3DUSAGE_DYNAMIC, D3DFVF_SPEEDTREE_BRANCH_VERTEX, D3DPOOL_DEFAULT, &m_pBranchVertexBuffer, nullptr))) throw std::runtime_error("Branch vertex buffer creation failed");'},
+    @{old='m_pBranchVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(&pVertexBuffer), 0);';new='if (FAILED(m_pBranchVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(&pVertexBuffer), 0))) throw std::runtime_error("Branch vertex buffer lock failed");'},
+    @{old='ms_lpd3dDevice->CreateVertexBuffer(m_unFrondVertexCount * sizeof(SFVFBranchVertex), D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, D3DFVF_SPEEDTREE_BRANCH_VERTEX, D3DPOOL_SYSTEMMEM, &m_pFrondVertexBuffer, nullptr);';new='if (FAILED(ms_lpd3dDevice->CreateVertexBuffer(m_unFrondVertexCount * sizeof(SFVFBranchVertex), D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, D3DFVF_SPEEDTREE_BRANCH_VERTEX, D3DPOOL_SYSTEMMEM, &m_pFrondVertexBuffer, nullptr))) throw std::runtime_error("Frond vertex buffer creation failed");'},
+    @{old='m_pFrondVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(&pVertexBuffer), D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);';new='if (FAILED(m_pFrondVertexBuffer->Lock(0, 0, reinterpret_cast<void**>(&pVertexBuffer), D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK))) throw std::runtime_error("Frond vertex buffer lock failed");'},
+    @{old='ms_lpd3dDevice->CreateIndexBuffer(m_pFrondIndexCounts[i] * sizeof(unsigned short), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_pFrondIndexBuffers[i], nullptr);';new='if (FAILED(ms_lpd3dDevice->CreateIndexBuffer(m_pFrondIndexCounts[i] * sizeof(unsigned short), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_pFrondIndexBuffers[i], nullptr))) throw std::runtime_error("Frond index buffer creation failed");'},
+    @{old='m_pFrondIndexBuffers[i]->Lock(0, 0, reinterpret_cast<void**>(&pIndexBuffer), 0);';new='if (FAILED(m_pFrondIndexBuffers[i]->Lock(0, 0, reinterpret_cast<void**>(&pIndexBuffer), 0))) throw std::runtime_error("Frond index buffer lock failed");'},
+    @{old='ms_lpd3dDevice->CreateVertexBuffer(usLeafCount * 6 * sizeof(SFVFLeafVertex), D3DUSAGE_DYNAMIC, D3DFVF_SPEEDTREE_LEAF_VERTEX, D3DPOOL_SYSTEMMEM, &m_pLeafVertexBuffer[unLod], nullptr);';new='if (FAILED(ms_lpd3dDevice->CreateVertexBuffer(usLeafCount * 6 * sizeof(SFVFLeafVertex), D3DUSAGE_DYNAMIC, D3DFVF_SPEEDTREE_LEAF_VERTEX, D3DPOOL_SYSTEMMEM, &m_pLeafVertexBuffer[unLod], nullptr))) throw std::runtime_error("Leaf vertex buffer creation failed");'},
+    @{old='m_pLeafVertexBuffer[unLod]->Lock(0, 0, reinterpret_cast<void**>(&pVertexBuffer), D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);';new='if (FAILED(m_pLeafVertexBuffer[unLod]->Lock(0, 0, reinterpret_cast<void**>(&pVertexBuffer), D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK))) throw std::runtime_error("Leaf vertex buffer lock failed");'}
+)
+foreach ($r in $bufferReplacements) { $source=Replace-Once $source $r.old $r.new }
 $changes[$wrapper]=$source
 
 $forest=Join-Path $client 'SpeedTreeLib\SpeedTreeForest.cpp'
