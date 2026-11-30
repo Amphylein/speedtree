@@ -162,3 +162,6 @@ nur die untersuchte aktive Renderer-Konfiguration, keine allgemeine
 vollständige API-/ABI-Kompatibilität. Kein GPU-Wind, kein SPT-to-GR2-
 Exporter in diesem Schritt. Diese Aufgaben gehören zur V1–V10-Roadmap
 in AC_work README_VEGETATION.md.
+
+## 2026-11-30 local acceptance update
+User reports successful MSVC x64 Debug build, all 87 SPT native and legacy probes (174 cases at seed 1) after fixing the zero maximum branch radius division in Branch.cpp, and successful WorldEditor integration/map loading. This is user-reported local acceptance, not independent CI. The radius fix and diagnostic prints are now committed; PS 5.1 default path initialization moved after param. Additional seeds, exact geometry/UV/collision comparison, real release ABI and complete client migration remain open. Local build artifacts and assets are not published.

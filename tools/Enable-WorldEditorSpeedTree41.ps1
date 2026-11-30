@@ -3,9 +3,10 @@
 param(
     [Parameter(Mandatory=$true)][string]$AC,
     [Parameter(Mandatory=$true)][string]$Report,
-    [string]$BuildDirectory = (Join-Path $PSScriptRoot '..\build-x64')
+    [string]$BuildDirectory
 )
 $ErrorActionPreference='Stop'
+if (!$BuildDirectory) { $BuildDirectory = Join-Path $PSScriptRoot '..\build-x64' }
 $AC=(Resolve-Path -LiteralPath $AC).Path
 if ((Split-Path -Leaf $AC) -ne 'AC_work-editor-test') { throw 'Only AC_work-editor-test is supported.' }
 $build=(Resolve-Path -LiteralPath $BuildDirectory).Path

@@ -76,10 +76,12 @@ int main(int argc, char** argv)
     CSpeedTreeRT::SGeometry geometry;
     tree.GetGeometry(geometry,SpeedTree_BranchGeometry|SpeedTree_FrondGeometry|SpeedTree_LeafGeometry);
     for (const auto* indexed : {&geometry.m_sBranches,&geometry.m_sFronds}) {
-        if (indexed->m_nNumVertices < 0 || indexed->m_nNumLods < 0) return 7;
-        if (indexed->m_nNumVertices && !indexed->m_pCoords) return 7;
+        const char* part = indexed == &geometry.m_sBranches ? "BRANCHES" : "FRONDS";
+        std::printf("%s: vertices=%d lods=%d\n", part, indexed->m_nNumVertices, indexed->m_nNumLods);
+        if (indexed->m_nNumVertices < 0 || indexed->m_nNumLods < 0) { std::puts("INVALID GEOMETRY COUNT"); return 7; }
+        if (indexed->m_nNumVertices && !indexed->m_pCoords) { std::puts("MISSING COORDINATES"); return 7; }
         for (int v=0;v<indexed->m_nNumVertices;++v)
-            for(int j=0;j<3;++j) if (!std::isfinite(indexed->m_pCoords[3ull*v+j])) return 7;
+            for(int j=0;j<3;++j) if (!std::isfinite(indexed->m_pCoords[3ull*v+j])) { std::printf("NON-FINITE VERTEX: %s index=%d axis=%d value=%g\n", part,v,j,indexed->m_pCoords[3ull*v+j]); return 7; }
         if (!indexed->m_nNumVertices) continue;
         if (indexed->m_nNumLods && (!indexed->m_pNumStrips || !indexed->m_pStripLengths || !indexed->m_pStrips)) return 8;
         for (int lod=0;lod<indexed->m_nNumLods;++lod)

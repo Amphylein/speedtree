@@ -1346,7 +1346,8 @@ void CBranch::BuildCrossSection(const SIdvBranchVertex* pVertex,
             float afOriginalPos[3];
             float fRadius = pVertex->m_fRadius;
 
-            float fRadiusFactor = fRadius / fMaxPossibleRadius;
+            // Zero-radius branches have no radial roughness contribution.
+            float fRadiusFactor = fMaxPossibleRadius != 0.0f ? fRadius / fMaxPossibleRadius : 0.0f;
 
             fRadius += fRadiusFactor * pInfo->m_fRoughness * fSize * fRoughnessFactor *
                             sinf(pInfo->m_fRoughnessVerticalFrequency * fBranchProgress) * sinf(pInfo->m_fRoughnessHorizontalFrequency * fBranchProgress) *

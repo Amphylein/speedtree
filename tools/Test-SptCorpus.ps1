@@ -1,13 +1,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$TreeDirectory,
-    [string]$BuildDirectory = (Join-Path $PSScriptRoot '..\build-x64'),
+    [string]$BuildDirectory,
     [ValidateSet('Debug','Release')][string]$Configuration = 'Debug',
     [uint32[]]$Seeds = @(1),
     [ValidateRange(1,600)][int]$TimeoutSeconds = 30,
-    [string]$ReportDirectory = (Join-Path $PSScriptRoot '..\reports-x64')
+    [string]$ReportDirectory
 )
 $ErrorActionPreference = 'Stop'
+if (!$BuildDirectory) { $BuildDirectory = Join-Path $PSScriptRoot '..\build-x64' }
+if (!$ReportDirectory) { $ReportDirectory = Join-Path $PSScriptRoot '..\reports-x64' }
 $root = (Resolve-Path -LiteralPath $TreeDirectory).Path
 $build = (Resolve-Path -LiteralPath $BuildDirectory).Path
 $native = Join-Path $build "$Configuration\amphy-speedtree-test.exe"
