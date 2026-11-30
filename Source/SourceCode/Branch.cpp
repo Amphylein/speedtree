@@ -510,7 +510,10 @@ CFrondEngine::EConditions CBranch::Compute(unsigned int nSeed,
                 if (!bRootCandidate)
                 {
                     bool bCulled = false;
-                    float fTest = (fPercent - sInfo.m_fFirstBranch) / (sInfo.m_fLastBranch - sInfo.m_fFirstBranch);
+                    const float branchSpan = sInfo.m_fLastBranch - sInfo.m_fFirstBranch;
+                    // A zero-width branch range samples the start of its profile.
+                    float fTest = branchSpan == 0.0f ? 0.0f :
+                        (fPercent - sInfo.m_fFirstBranch) / branchSpan;
                     if (fTest < 0.0f)
                         fTest = 0.0f;
                     else if (fTest > 1.0f)

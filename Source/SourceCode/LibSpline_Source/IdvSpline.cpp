@@ -23,9 +23,22 @@
 #include "../LibRandom_Source/IdvRandom.h"
 #include <map>
 #include <algorithm>
+#include <cmath>
 
 
 using namespace std;
+
+namespace
+{
+    // Clamp before integer conversion: NaN/Inf must never reach an index.
+    float SafeSplinePercent(float value)
+    {
+        if (std::isnan(value)) return 0.0f;
+        if (value <= 0.0f) return 0.0f;
+        if (value >= 1.0f) return 1.0f;
+        return value;
+    }
+}
 #ifdef USE_SPLINE_CACHING
 map<st_string, stBezierSpline*>* stBezierSpline::g_pSplineCache = NULL;
 #endif
@@ -117,6 +130,8 @@ float stBezierSpline::Evaluate(float fPercent, bool bScaleVariance) const
     float fValue = 0.0f;
 
     // new way, interpolated
+    fPercent = SafeSplinePercent(fPercent);
+    if (m_nNumControlPoints <= 0) return m_fMin;
     int nClosest = int(fPercent * float(c_nNumEvalPoints - 1));
     if (nClosest == c_nNumEvalPoints - 1)
     {
@@ -148,6 +163,8 @@ float stBezierSpline::EvaluateWithoutVariance(float fPercent) const
 {
     float fValue = 0.0f;
 
+    fPercent = SafeSplinePercent(fPercent);
+    if (m_nNumControlPoints <= 0) return m_fMin;
     int nClosest = int(fPercent * float(c_nNumEvalPoints - 1));
     if (nClosest == c_nNumEvalPoints - 1)
         fValue = m_acEvenlySpacedPoints[nClosest][1];
@@ -355,6 +372,8 @@ float stBezierSpline::ScaledVariance(float fPercent) const
 {
     float fValue = 0.0f;
 
+    fPercent = SafeSplinePercent(fPercent);
+    if (m_nNumControlPoints <= 0) return 0.0f;
     int nClosest = int(fPercent * float(c_nNumEvalPoints - 1) + 0.5f);
     fValue = m_acEvenlySpacedPoints[nClosest][1];
 
@@ -410,6 +429,18 @@ inline void SplineInterpolate(const stVec* pPoints, float x, float* pValue)
 
 void stBezierSpline::CreateEvenlySpacedPoints(unsigned int nNumPoints)
 {
+    if (nNumPoints != c_nNumEvalPoints) return;
+    // Empty and single-control-point curves have a defined constant table.
+    if (m_nNumControlPoints <= 1)
+    {
+        const float y = m_nNumControlPoints == 1 ? m_pControlPoints[0][1] : 0.0f;
+        for (unsigned int i = 0; i < nNumPoints; ++i)
+        {
+            m_acEvenlySpacedPoints[i][0] = float(i) / float(nNumPoints - 1);
+            m_acEvenlySpacedPoints[i][1] = y;
+        }
+        return;
+    }
     if (m_nNumControlPoints > 1)
     {
         float* pRawPoints = st_new_array<float>(nNumPoints * 2, "stBezierSpline::CreateEvenlySpacedPoints, pRawPoints");
@@ -421,7 +452,7 @@ void stBezierSpline::CreateEvenlySpacedPoints(unsigned int nNumPoints)
         unsigned int nPointsProcessed = 0;
         while (nLeftPoint < m_nNumControlPoints - 1 && nPointsProcessed < nNumPoints)
         {
-            while (fFraction < 1.0f)
+            while (fFraction < 1.0f && nPointsProcessed < nNumPoints - 1)
             {
                 SplineInterpolate(m_pSplinePoints + nLeftPoint * 3, fFraction, pValue);
                 fFraction += fInterval;
@@ -431,10 +462,11 @@ void stBezierSpline::CreateEvenlySpacedPoints(unsigned int nNumPoints)
             ++nLeftPoint;
             fFraction -= 1.0f;
         }
-        if (nPointsProcessed < nNumPoints)
+        while (nPointsProcessed < nNumPoints)
         {
             pValue[0] = m_pControlPoints[m_nNumControlPoints - 1][0];
             pValue[1] = m_pControlPoints[m_nNumControlPoints - 1][1];
+            pValue += 2;
             ++nPointsProcessed;
         }
 
@@ -445,16 +477,30 @@ void stBezierSpline::CreateEvenlySpacedPoints(unsigned int nNumPoints)
         for (unsigned int i = 1u; i < nNumPoints - 1; ++i)
         {
             float fPercent = float(i) / float(nNumPoints);
-            for (unsigned int j = nIndex; j < nNumPoints - 1; ++j, pTestPoint += 2)
+            // Never advance beyond the last valid pair. Degenerate intervals
+            // select their start; a gap beyond the curve selects its endpoint.
+            bool found = false;
+            for (unsigned int j = nIndex; j + 1 < nNumPoints; ++j)
             {
-                if (fPercent >= pTestPoint[0] && fPercent < pTestPoint[2])
+                const float* pair = pRawPoints + 2 * j;
+                if (fPercent >= pair[0] && fPercent < pair[2])
                 {
                     nIndex = j;
+                    pTestPoint = pRawPoints + 2 * j;
+                    found = true;
                     break;
                 }
             }
+            if (!found)
+            {
+                m_acEvenlySpacedPoints[i][0] = fPercent;
+                m_acEvenlySpacedPoints[i][1] = fPercent < pRawPoints[0] ?
+                    pRawPoints[1] : pRawPoints[2 * (nNumPoints - 1) + 1];
+                continue;
+            }
 
-            fPercent = (fPercent - pTestPoint[0]) / (pTestPoint[2] - pTestPoint[0]);
+            const float span = pTestPoint[2] - pTestPoint[0];
+            fPercent = span > 0.0f ? SafeSplinePercent((fPercent - pTestPoint[0]) / span) : 0.0f;
             m_acEvenlySpacedPoints[i][0] = fPercent;
             m_acEvenlySpacedPoints[i][1] = VecInterpolate(pTestPoint[1], pTestPoint[3], fPercent);
         }

@@ -214,6 +214,45 @@ template <typename TYPE> inline void st_delete_array(TYPE*& pRawBlock, const cha
 }
 
 
+// Modern stateless allocator for MSVC x64 (no private STL typedefs).
+// The SDK's allocator remains the owner of all allocated blocks.
+#if defined(AMPHY_MODERN_ALLOCATOR)
+#include <limits>
+#include <new>
+#include <memory>
+#include <type_traits>
+#define DefineAllocator(NAME) \
+template<typename T> class NAME { \
+public: \
+    using value_type = T; \
+    using size_type = size_t; \
+    using difference_type = ptrdiff_t; \
+    using pointer = T*; \
+    using const_pointer = const T*; \
+    using is_always_equal = std::true_type; \
+    template<typename U> struct rebind { using other = NAME<U>; }; \
+    NAME() noexcept = default; \
+    template<typename U> NAME(const NAME<U>&) noexcept {} \
+    template<typename U> bool operator==(const NAME<U>&) const noexcept { return true; } \
+    template<typename U> bool operator!=(const NAME<U>&) const noexcept { return false; } \
+    size_t max_size() const noexcept { return (std::numeric_limits<size_t>::max)() / sizeof(T); } \
+    T* allocate(size_t count) { \
+        if (count > max_size()) throw std::bad_array_new_length(); \
+        const size_t bytes = count * sizeof(T); \
+        void* p = g_pAllocator ? g_pAllocator->Alloc(bytes ? bytes : 1) : malloc(bytes ? bytes : 1); \
+        if (!p) throw std::bad_alloc(); \
+        g_sMemoryUsed += bytes; \
+        return static_cast<T*>(p); \
+    } \
+    T* allocate(size_t count, const void*) { return allocate(count); } \
+    void deallocate(T* p, size_t count) noexcept { \
+        if (!p) return; \
+        g_sMemoryUsed -= count * sizeof(T); \
+        if (g_pAllocator) g_pAllocator->Free(p); else free(p); \
+    } \
+};
+#else
+
 #ifndef IDV_VISUALC_6
 
 ///////////////////////////////////////////////////////////////////////
@@ -527,6 +566,7 @@ public: \
 #endif // TRACK_ALLOC_STATS
 
 #endif // IDV_VISUALC_6
+#endif // AMPHY_MODERN_ALLOCATOR
 
 
 ///////////////////////////////////////////////////////////////////////  
