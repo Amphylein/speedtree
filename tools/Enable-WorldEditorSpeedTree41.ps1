@@ -102,7 +102,7 @@ UINT lodStart = 0;
             STATEMANAGER.DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, m_pGeometryCache->m_sBranches.m_usVertexCount, lodStart, m_pBranchIndexCounts[m_pGeometryCache->m_sBranches.m_nDiscreteLodLevel] - 2, 0);
 '@
 $source=Replace-Once $source $oldDraw ($newDraw -replace '\r?\n',$nl)
-$source=Replace-Once $source 'pInstance->m_pSpeedTree = m_pSpeedTree->MakeInstance();' ('delete pInstance->m_pSpeedTree;'+$nl+'    pInstance->m_pSpeedTree = m_pSpeedTree->MakeInstance();')
+$source=Replace-Once $source 'pInstance->m_pSpeedTree = m_pSpeedTree->MakeInstance();' ('SAFE_DELETE(pInstance->m_pSpeedTree);'+$nl+'    pInstance->m_pSpeedTree = m_pSpeedTree->MakeInstance();')
 $source=Replace-Once $source 'new LPDIRECT3DVERTEXBUFFER9[m_usNumLeafLods];' 'new LPDIRECT3DVERTEXBUFFER9[m_usNumLeafLods]{};'
 $source=Replace-Once $source 'new LPDIRECT3DINDEXBUFFER9[m_unNumFrondLods];' 'new LPDIRECT3DINDEXBUFFER9[m_unNumFrondLods]{};'
 $source=Replace-Once $source 'new unsigned short[m_unNumFrondLods];' 'new unsigned short[m_unNumFrondLods]{};'
@@ -114,6 +114,9 @@ $oldLeaf='m_pSpeedTree->GetGeometry(*m_pGeometryCache, SpeedTree_LeafGeometry, -
 $oldPattern=[regex]::Escape($oldLeaf)+'\r?\n\s*\r?\n\s*if \(m_pGeometryCache->m_sLeaves0.m_usLeafCount > 0\)\r?\n\s*SAFE_RELEASE\(m_pLeafVertexBuffer\[i\]\);'
 if ([regex]::Matches($source,$oldPattern).Count -ne 1) { throw 'Leaf destructor anchor changed.' }
 $source=[regex]::Replace($source,$oldPattern,'if (m_pLeafVertexBuffer) SAFE_RELEASE(m_pLeafVertexBuffer[i]);')
+$frondCleanup=[regex]::Escape('if (m_pFrondIndexCounts[i] > 0)')+'\r?\n\s*SAFE_RELEASE\(m_pFrondIndexBuffers\[i\]\);'
+if ([regex]::Matches($source,$frondCleanup).Count -ne 1) { throw 'Frond destructor anchor changed.' }
+$source=[regex]::Replace($source,$frondCleanup,'if (m_pFrondIndexCounts && m_pFrondIndexBuffers && m_pFrondIndexCounts[i] > 0) SAFE_RELEASE(m_pFrondIndexBuffers[i]);')
 # Branch/frond/leaf resource creation can fail. The destructor only releases
 # initialized pointers. Treat device errors as a failed asset load.
 $bufferReplacements=@(
